@@ -1,0 +1,85 @@
+services:
+  database:
+    image: mysql:8.0.21
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: rmbg3
+      MYSQL_USER: rmbg3
+      MYSQL_PASSWORD: ${RMBG3_DATABASE_PASSWORD:?Run scripts/configure.py}
+      MYSQL_ROOT_PASSWORD: ${RMBG3_ROOT_PASSWORD:?Run scripts/configure.py}
+    volumes:
+      - database-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD, mysqladmin, ping, -h, localhost]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  rabbitmq:
+    image: rabbitmq:3.8-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: rmbg3
+      RABBITMQ_DEFAULT_PASS: ${RMBG3_BROKER_PASSWORD:?Run scripts/configure.py}
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  redis:
+    image: redis:5.0-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  main:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    runtime: nvidia
+    restart: unless-stopped
+    ipc: host
+    depends_on:
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Seoul
+      C_FORCE_ROOT: "true"
+      MYSQL_HOST_ADDR: database
+      MYSQL_DATABASE: rmbg3
+      MYSQL_USER: rmbg3
+      MYSQL_PASSWORD: ${RMBG3_DATABASE_PASSWORD:?Run scripts/configure.py}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run scripts/configure.py}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_SUPERUSER_USERNAME: admin
+      DJANGO_SUPERUSER_EMAIL: admin@localhost
+      DJANGO_SUPERUSER_PASSWORD: ${RMBG3_ADMIN_PASSWORD:?Run scripts/configure.py}
+      RMBG_BROKER_URL: amqp://rmbg3:${RMBG3_BROKER_PASSWORD:?Run scripts/configure.py}@rabbitmq:5672//
+      RMBG_RESULT_BACKEND: redis://redis:6379/0
+      NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-0,1}
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      HF_HOME: /models/huggingface
+      RMBG_DEVICE: cuda:0
+      RMBG_PLACEMENT: ${RMBG_PLACEMENT:-balanced}
+      RMBG_MAX_MEMORY_GIB: "21"
+      RMBG_SEED: "0"
+    volumes:
+      - media-data:/workspace/media
+      - model-cache:/models/huggingface
+      - type: bind
+        source: ${HF_TOKEN_FILE:?Set the path to your Hugging Face read token}
+        target: /models/huggingface/token
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "${RMBG_BIND_ADDRESS:-127.0.0.1}:${RMBG_PORT:-58889}:8000"
+volumes:
+  database-data:
+  media-data:
+  model-cache:

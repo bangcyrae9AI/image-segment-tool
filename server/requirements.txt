@@ -1,0 +1,18 @@
+# Python 3.11. CUDA PyTorch/torchvision are installed separately in docker/Dockerfile.
+torch==2.10.0
+torchvision==0.25.0
+Django>=4.2.27,<4.3
+djangorestframework>=3.15,<3.16
+pillow>=10.4,<13
+numpy>=1.26,<3
+gunicorn>=23,<24
+celery>=5.4,<6
+mysqlclient>=2.2,<3
+django-mysql>=4.15,<5
+redis>=5,<6
+opencv-python-headless>=4.10,<5
+diffusers==0.42.0
+transformers==5.20.1
+accelerate>=1.10,<2
+huggingface_hub>=1.32,<2
+safetensors>=0.8
